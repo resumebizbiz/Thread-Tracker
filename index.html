@@ -63,16 +63,34 @@
 
 <script>
 const STATUSES = ["No response","Interested","KIRA check done","Sample sent","Converted – resume","Converted – portfolio","Declined"];
-const STATUS_KEY = "leads-data";
+const STATUS_KEY = "resumebizbiz-leads-data";
 
 let state = { leads: null, loading: true, error: null, filter: "all", showSheet: false };
 
 function uid(){ return 'l' + Date.now() + Math.random().toString(36).slice(2,7); }
 
-async function loadLeads(){
+function storageAvailable(){
   try {
-    const res = await window.storage.get(STATUS_KEY, false);
-    state.leads = res ? JSON.parse(res.value) : [];
+    const t = "__test__";
+    localStorage.setItem(t, "1");
+    localStorage.removeItem(t);
+    return true;
+  } catch(e){
+    return false;
+  }
+}
+
+function loadLeads(){
+  if(!storageAvailable()){
+    state.leads = [];
+    state.loading = false;
+    state.error = "Storage isn't available in this browser context — if you're opening this file directly from your downloads, try hosting it online instead (e.g. Netlify) and bookmarking that link.";
+    render();
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(STATUS_KEY);
+    state.leads = raw ? JSON.parse(raw) : [];
   } catch(e){
     state.leads = [];
   }
@@ -80,11 +98,12 @@ async function loadLeads(){
   render();
 }
 
-async function saveLeads(){
+function saveLeads(){
   try {
-    await window.storage.set(STATUS_KEY, JSON.stringify(state.leads), false);
+    localStorage.setItem(STATUS_KEY, JSON.stringify(state.leads));
+    state.error = null;
   } catch(e){
-    state.error = "Couldn't save — try again.";
+    state.error = "Couldn't save — your browser may be blocking storage for this file. Try hosting it online (Netlify) instead of opening it directly.";
   }
 }
 
@@ -175,6 +194,7 @@ function render(){
     <div class="wrap">
       <h1>Threads Lead Tracker</h1>
       <p class="sub">ResumeBizBiz outreach — Scenario A/B pipeline</p>
+      ${state.error ? `<div class="err" style="margin-bottom:14px;padding:10px 12px;background:#FFF0EC;border:1px solid var(--orange);border-radius:10px;">${state.error}</div>` : ''}
 
       <div class="stats">
         <div class="stat"><div class="n">${s.total}</div><div class="l">DM'd</div></div>
@@ -215,8 +235,6 @@ function render(){
           `).join('')
         }
       </div>
-
-      ${state.error ? `<div class="err">${state.error}</div>` : ''}
     </div>
 
     ${state.showSheet ? `
